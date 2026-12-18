@@ -87,16 +87,18 @@ python3 src/detector.py --input data/sample_web_access.log --out-dir output
 
 ## Evaluation Results
 
-All figures below are generated directly by [`scripts/evaluate.py`](scripts/evaluate.py) over four public datasets from [logpai/loghub](https://github.com/logpai/loghub) (MIT licence). Every alert is graded as `TP`, `FP`, or `UNMEASURED`; precision is computed strictly over `TP + FP` (unmeasured rules are excluded from the denominator). See [`datasets/README.md`](datasets/README.md) for dataset sources and licences.
+All figures below are generated directly by [`scripts/evaluate.py`](scripts/evaluate.py) over six public datasets (`logpai/loghub`, `OTRF/Security-Datasets` Mordor, and `CSIC 2010`). Every alert is graded as `TP`, `FP`, or `UNMEASURED`; precision is computed strictly over `TP + FP` (unmeasured rules are excluded from the denominator). Across all public datasets combined, **4 of 10 rules fire on real telemetry** (`SOC-001`, `SOC-005`, `SOC-006`, `SOC-008`), of which **3 of 10 have measured TP/FP precision** (`SOC-001`, `SOC-006`, `SOC-008`) and **1 (`SOC-005`) is `UNMEASURED`**. See [`datasets/README.md`](datasets/README.md) for sources and licences.
 
 ### Dataset Runs Summary
 
-| Dataset | Command | Raw Lines | Normalized Events | Measured Rules | Measured Alerts (TP / FP) | Precision | Report |
+| Dataset | Command | Raw Lines | Normalized Events | Measured Rules | Measured Alerts (TP / FP / Unm.) | Precision | Report |
 | :--- | :--- | ---: | ---: | :---: | :---: | ---: | :--- |
-| `loghub-openssh` | `python3 scripts/evaluate.py --dataset loghub-openssh --threshold 4` | 2,000 | 1,015 | 2 of 10 | 39 (39 TP / 0 FP) | 100.0% | [`evaluation-loghub-openssh.md`](reports/evaluation-loghub-openssh.md) |
-| `loghub-linux` | `python3 scripts/evaluate.py --dataset loghub-linux --threshold 4` | 2,000 | 372 | 1 of 10 | 28 (28 TP / 0 FP) | 100.0% | [`evaluation-loghub-linux.md`](reports/evaluation-loghub-linux.md) |
-| `loghub-windows` | `python3 scripts/evaluate.py --dataset loghub-windows --threshold 4` | 2,000 | 0 | 0 of 10 | 0 (0 TP / 0 FP) | N/A | [`evaluation-loghub-windows.md`](reports/evaluation-loghub-windows.md) |
-| `loghub-apache` | `python3 scripts/evaluate.py --dataset loghub-apache --threshold 4` | 2,000 | 0 | 0 of 10 | 0 (0 TP / 0 FP) | N/A | [`evaluation-loghub-apache.md`](reports/evaluation-loghub-apache.md) |
+| `loghub-openssh` | `python3 scripts/evaluate.py --dataset loghub-openssh --threshold 4` | 2,000 | 1,015 | 2 of 10 | 39 (39 TP / 0 FP / 0 Unm.) | 100.0% | [`evaluation-loghub-openssh.md`](reports/evaluation-loghub-openssh.md) |
+| `loghub-linux` | `python3 scripts/evaluate.py --dataset loghub-linux --threshold 4` | 2,000 | 372 | 1 of 10 | 28 (28 TP / 0 FP / 0 Unm.) | 100.0% | [`evaluation-loghub-linux.md`](reports/evaluation-loghub-linux.md) |
+| `mordor-security` | `python3 scripts/evaluate.py --dataset mordor-security --threshold 4` | 777,701 | 59,823 | 1 of 10 | 6 (2 TP / 4 FP / 3 Unm.) | 33.3% | [`evaluation-mordor-security.md`](reports/evaluation-mordor-security.md) |
+| `csic-2010-web` | `python3 scripts/evaluate.py --dataset csic-2010-web --threshold 4` | 2,000 | 2,000 | 0 of 10 | 0 (0 TP / 0 FP / 0 Unm.) | N/A | [`evaluation-csic-2010-web.md`](reports/evaluation-csic-2010-web.md) |
+| `loghub-windows` | `python3 scripts/evaluate.py --dataset loghub-windows --threshold 4` | 2,000 | 0 | 0 of 10 | 0 (0 TP / 0 FP / 0 Unm.) | N/A | [`evaluation-loghub-windows.md`](reports/evaluation-loghub-windows.md) |
+| `loghub-apache` | `python3 scripts/evaluate.py --dataset loghub-apache --threshold 4` | 2,000 | 0 | 0 of 10 | 0 (0 TP / 0 FP / 0 Unm.) | N/A | [`evaluation-loghub-apache.md`](reports/evaluation-loghub-apache.md) |
 
 ### Per-Rule Coverage & Precision Across All Ten Rules
 
@@ -104,14 +106,14 @@ All figures below are generated directly by [`scripts/evaluate.py`](scripts/eval
 | :--- | :--- | ---: | :---: | ---: | :--- |
 | `SOC-001` | `loghub-openssh` (`loghub-linux`) | 30 (28) | 30 / 0 / 0 (28 / 0 / 0) | 100.0% | Measured on both Linux/SSH datasets |
 | `SOC-002` | `loghub-openssh`, `loghub-linux` | 0 | 0 / 0 / 0 | N/A | SSH telemetry present; 0 post-brute-force logins occurred |
-| `SOC-003` | `loghub-windows` (expected: Windows Security EVTX/JSON) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not Security Event ID `4720` |
-| `SOC-004` | `loghub-windows` (expected: Windows Security EVTX/JSON) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not Security Event ID `4732` |
-| `SOC-005` | `loghub-windows` (expected: Windows Security EVTX/JSON) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not Security Event ID `1102` |
-| `SOC-006` | `loghub-windows` (expected: Windows PowerShell / `4688`) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not PowerShell process logs |
-| `SOC-007` | `loghub-linux` (expected: Linux `auth.log` with `sudo`) | 0 | 0 / 0 / 0 | N/A | `Linux_2k.log` contains no `sudo` commands |
+| `SOC-003` | `mordor-security` (needs `4720` run) | 0 | 0 / 0 / 0 | 0 alerts (gap) | Empire Schtasks + BITSAdmin run did not trigger Event ID `4720` |
+| `SOC-004` | `mordor-security` (needs `4732` run) | 0 | 0 / 0 / 0 | 0 alerts (gap) | Empire Schtasks + BITSAdmin run did not trigger Event ID `4732` |
+| `SOC-005` | `mordor-security` (`OTRF/Security-Datasets`) | 1 | 0 / 0 / 1 | N/A (1 Unm.) | Event ID `1102` fired; classified `UNMEASURED` (actor absent in raw event) |
+| `SOC-006` | `mordor-security` (`OTRF/Security-Datasets`) | 8 | 2 / 4 / 2 | 33.3% | Measured on real Mordor Windows telemetry (4 `SYSTEM` FPs, 2 bare `-enc` Unm.) |
+| `SOC-007` | `loghub-linux` (needs `sudo` auth.log) | 0 | 0 / 0 / 0 | N/A | `Linux_2k.log` contains no `sudo` commands |
 | `SOC-008` | `loghub-openssh` | 9 | 9 / 0 / 0 | 100.0% | Measured on `OpenSSH_2k.log` (`0` fired on `Linux_2k.log`) |
-| `SOC-009` | `loghub-apache` (expected: HTTP Combined Access Log) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Apache_2k.log` is `error_log` (`mod_jk`), not HTTP access logs |
-| `SOC-010` | `loghub-apache` (expected: HTTP Combined Access Log) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Apache_2k.log` is `error_log` (`mod_jk`), not HTTP access logs |
+| `SOC-009` | `csic-2010-web` (`CSIC 2010`) | 0 | 0 / 0 / 0 | 0 alerts (gap) | Detection gap: CSIC 2010 payloads are URL-encoded (`%3CSCRipt%3E`) and `SOC-009` does not URL-decode URIs |
+| `SOC-010` | `csic-2010-web` / `loghub-apache` | 0 | 0 / 0 / 0 | 0 alerts (gap) | `CSIC 2010` uses browser UAs; `Apache_2k.log` is `error_log` (`mod_jk`) |
 
 ### Parser Fix Impact (`loghub-openssh`)
 
@@ -121,7 +123,8 @@ Before commit `7905e67` (`fix PAM unknown-user attribution in parser`), username
 
 ## What This Does Not Do
 
-- **No public Windows Security EVTX/JSON or HTTP Combined Access Log evaluation yet (open follow-up):** Loghub's `Windows_2k.log` contains CBS servicing logs (0 Security Event IDs) and `Apache_2k.log` contains `error_log` (`mod_jk`) entries (0 HTTP request URIs/User-Agents), so `SOC-003`..`SOC-006`, `SOC-009`, and `SOC-010` fire `0` alerts on those public files and are currently verified only by unit tests and synthetic fixtures. Adding a public Windows Security Event Log dataset and an HTTP Combined Access Log attack dataset is an open follow-up item.
+- **URL-encoded web exploit evasion (`SOC-009` detection gap):** On `csic-2010-web` (2,000 labelled anomalous HTTP requests), `SOC-009` fired `0` alerts because CSIC 2010 payloads are URL-encoded (`%3CSCRipt%3E`, `%27%3B+DROP+`) and `src/detector.py` runs regexes against raw, un-decoded URIs.
+- **Unmeasured rules on current public runs (`SOC-002`, `SOC-003`, `SOC-004`, `SOC-007`, `SOC-010`):** The current OTRF Mordor run exercises `SOC-005` (`1102`) and `SOC-006` (PowerShell) but does not include `4720`/`4732` account/group attacks; `CSIC 2010` uses browser User-Agents rather than offensive scanner UAs (`SOC-010`). These rules remain covered by unit tests and synthetic fixtures only until additional public runs are added.
 - **No correlation time windows or stateful detection:** `SOC-003`..`SOC-007`, `SOC-009`, and `SOC-010` are single-event regex/field matches. `SOC-001`, `SOC-002`, and `SOC-008` aggregate counts across the entire input file without a sliding time window.
 - **No live log ingestion pipeline:** There is no syslog listener, Windows Event Forwarding collector, or streaming agent. It operates on static files (or on-demand macOS `/usr/bin/log` snapshots).
 - **No alert suppression, allowlisting, or deduplication:** Authorized scanners, IT automation accounts, and repeat alerts across consecutive runs are not suppressed.
@@ -129,6 +132,12 @@ Before commit `7905e67` (`fix PAM unknown-user attribution in parser`), username
 - **No authentication on the web console:** `src/web_app.py` binds to `127.0.0.1:8080` with no login, RBAC, or TLS and must not be exposed directly to untrusted networks.
 
 ---
+
+## Verification
+
+Manual and automated checks run before committing:
+- Automated unit test suite (`python3 -m unittest discover -s tests -v`): 20 tests passing offline (detector, evaluation harness, dataset fetcher, screenshot consistency, web console constraints).
+- Manual screenshot audit: no committed screenshot in `docs/screenshots/` shows the user `unknown` (`cli-run.png` shows 39 alerts / 1,015 events; `web-console-queue.png` and `web-console-investigation.png` have no clipped timestamps or ellipses at 1440×900).
 
 ## Documentation & Licence
 
