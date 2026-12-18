@@ -488,6 +488,18 @@ HTML_UI = """<!DOCTYPE html>
       if (!currentReport) { showToast('Run an analysis first!'); return; }
       window.open('/api/export?fmt=' + fmt, '_blank');
     }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const qs = new URLSearchParams(window.location.search);
+      const sample = qs.get('sample');
+      if (sample) {
+        await loadSample(sample);
+        const openIdx = qs.get('open');
+        if (openIdx !== null && currentAlerts[Number(openIdx)]) {
+          await openDrawer(currentAlerts[Number(openIdx)]);
+        }
+      }
+    });
   </script>
 </body>
 </html>
@@ -516,11 +528,14 @@ class SocHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif parsed.path == "/api/sample":
             kind = params.get("type", ["windows"])[0]
+            openssh_path = BASE_DIR / "datasets" / "raw" / "OpenSSH_2k.log"
+            if not openssh_path.exists():
+                openssh_path = BASE_DIR / "data" / "real_openssh_2k.log"
             mapping = {
                 "windows": BASE_DIR / "data" / "sample_security_events.json",
                 "linux": BASE_DIR / "data" / "sample_linux_auth.log",
                 "web": BASE_DIR / "data" / "sample_web_access.log",
-                "openssh_real": BASE_DIR / "data" / "real_openssh_2k.log",
+                "openssh_real": openssh_path,
             }
             target = mapping.get(kind, mapping["windows"])
             if not target.exists():
