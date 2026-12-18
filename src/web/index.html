@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOC Log Sentinel — Triage Console</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Single Compact Header Row -->
+  <header class="console-header" role="banner">
+    <div class="header-left">
+      <span class="product-name">SOC Log Sentinel</span>
+      <span class="header-divider" aria-hidden="true"></span>
+      <label class="sr-only" for="dataset-select">Dataset</label>
+      <select id="dataset-select" class="dataset-select" title="Select dataset to scan">
+        <option value="openssh_real">loghub-openssh (OpenSSH_2k.log)</option>
+        <option value="linux_real">loghub-linux (Linux_2k.log)</option>
+        <option value="windows_real">loghub-windows (Windows_2k.log)</option>
+        <option value="apache_real">loghub-apache (Apache_2k.log)</option>
+        <option value="windows">Sample: Windows AD (JSON)</option>
+        <option value="linux">Sample: Linux SSH + Sudo</option>
+        <option value="web">Sample: HTTP Access Attacks</option>
+      </select>
+      <label class="btn file-upload-label" title="Upload a local .log, .json, or .csv file">
+        Upload
+        <input type="file" id="file-input" accept=".log,.txt,.json,.csv" />
+      </label>
+    </div>
+
+    <div class="header-center">
+      <div id="severity-counts" class="severity-counts" aria-live="polite" aria-atomic="true">
+        <span class="count-item">Open: <strong id="cnt-open">0</strong></span>
+        <span class="count-item">CRIT <strong id="cnt-crit">0</strong></span>
+        <span class="count-item">HIGH <strong id="cnt-high">0</strong></span>
+        <span class="count-item">MED <strong id="cnt-med">0</strong></span>
+        <span class="count-item">LOW <strong id="cnt-low">0</strong></span>
+      </div>
+      <span class="header-divider" aria-hidden="true"></span>
+      <span class="sort-indicator">Sort: <strong id="active-sort-label">Severity + Oldest Unresolved</strong></span>
+    </div>
+
+    <div class="header-right">
+      <div class="search-wrap">
+        <label class="sr-only" for="search-input">Search alerts</label>
+        <input id="search-input" class="search-input" type="search" placeholder="Search IP, user, host, rule..." autocomplete="off" />
+        <span class="search-kbd" aria-hidden="true">/</span>
+      </div>
+      <button type="button" id="shortcuts-btn" class="btn" title="Keyboard shortcuts (?)">Shortcuts (?)</button>
+      <button type="button" id="export-json-btn" class="btn" title="Export JSON report">JSON</button>
+    </div>
+  </header>
+
+  <!-- Sticky Single-Row Filter & Sort Bar -->
+  <nav class="filter-bar" aria-label="Queue filters and sorting">
+    <div class="filter-controls">
+      <label class="filter-label">
+        Sort
+        <select id="sort-select" class="filter-select">
+          <option value="triage">Severity + Oldest Unresolved</option>
+          <option value="age">Age (Oldest First)</option>
+          <option value="rule">Rule ID</option>
+          <option value="host">Host / IP</option>
+        </select>
+      </label>
+
+      <label class="filter-label">
+        Severity
+        <select id="severity-filter" class="filter-select">
+          <option value="ALL">All</option>
+          <option value="CRITICAL">CRITICAL</option>
+          <option value="HIGH">HIGH</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="LOW">LOW</option>
+        </select>
+      </label>
+
+      <label class="filter-label">
+        State
+        <select id="state-filter" class="filter-select">
+          <option value="ALL">All</option>
+          <option value="NEW">NEW</option>
+          <option value="ACKNOWLEDGED">ACKNOWLEDGED</option>
+          <option value="RESOLVED">RESOLVED</option>
+          <option value="FALSE_POSITIVE">FALSE POSITIVE</option>
+        </select>
+      </label>
+
+      <div id="active-chips" class="active-chips" aria-label="Active filters"></div>
+    </div>
+
+    <span id="tz-tag" class="tz-tag">TZ: UTC</span>
+  </nav>
+
+  <!-- Main Split Workspace: Queue on left, Investigation Panel beside it -->
+  <main class="workspace">
+    <section class="queue-pane" aria-label="Alert triage queue">
+      <div id="queue-scroll" class="queue-scroll" tabindex="0">
+        <table class="queue-table" aria-describedby="severity-counts">
+          <thead>
+            <tr>
+              <th scope="col" class="col-sev">Severity</th>
+              <th scope="col" class="col-rule">Rule</th>
+              <th scope="col" class="col-name">Alert</th>
+              <th scope="col" class="col-mitre">MITRE</th>
+              <th scope="col" class="col-host">Host / Source IP</th>
+              <th scope="col" class="col-acct">Account</th>
+              <th scope="col" class="col-time">Timestamp</th>
+              <th scope="col" class="col-state">State</th>
+              <th scope="col" class="col-owner">Owner</th>
+            </tr>
+          </thead>
+          <tbody id="queue-body"></tbody>
+        </table>
+        <div id="state-container"></div>
+      </div>
+    </section>
+
+    <!-- Side-by-Side Investigation Panel (6 ordered sections) -->
+    <aside id="investigation-panel" class="investigation-panel is-hidden" aria-label="Alert investigation panel">
+      <div class="panel-header">
+        <div>
+          <div id="inv-sev-wrap"></div>
+          <h2 id="inv-title" style="margin:6px 0 2px;font-size:14px;"></h2>
+          <div id="inv-meta" class="mono" style="font-size:11px;color:var(--text-muted);"></div>
+        </div>
+        <button type="button" id="close-panel-btn" class="btn" aria-label="Close investigation panel">Esc ✕</button>
+      </div>
+
+      <div class="panel-body">
+        <!-- 1. What fired and why -->
+        <section class="panel-section" aria-labelledby="sec-what-fired">
+          <h3 id="sec-what-fired" class="section-title">1. What Fired &amp; Triggering Log Line</h3>
+          <div id="inv-evidence-text" style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;"></div>
+          <div id="inv-log-line" class="log-line-box"></div>
+        </section>
+
+        <!-- 2. Context -->
+        <section class="panel-section" aria-labelledby="sec-context">
+          <h3 id="sec-context" class="section-title">2. Entity Context (Chronological)</h3>
+          <ul id="inv-context-list" class="context-list"></ul>
+        </section>
+
+        <!-- 3. Enrichment -->
+        <section class="panel-section" aria-labelledby="sec-enrichment">
+          <h3 id="sec-enrichment" class="section-title">3. Enrichment &amp; Dataset Presence</h3>
+          <dl id="inv-enrichment" class="enrich-grid"></dl>
+        </section>
+
+        <!-- 4. Timeline -->
+        <section class="panel-section" aria-labelledby="sec-timeline">
+          <h3 id="sec-timeline" class="section-title">4. Entity Timeline</h3>
+          <div id="inv-timeline" class="timeline-strip"></div>
+        </section>
+
+        <!-- 5. Verdict -->
+        <section class="panel-section" aria-labelledby="sec-verdict">
+          <h3 id="sec-verdict" class="section-title">5. Analyst Verdict &amp; Notes</h3>
+          <div class="form-grid">
+            <div class="form-row">
+              <label class="field-label">
+                Verdict
+                <select id="inv-verdict" class="field-select">
+                  <option value="">Unclassified</option>
+                  <option value="TRUE_POSITIVE">True Positive</option>
+                  <option value="FALSE_POSITIVE">False Positive</option>
+                  <option value="NEEDS_ESCALATION">Needs Escalation</option>
+                </select>
+              </label>
+              <label class="field-label">
+                Initials
+                <input id="inv-owner" class="field-input mono" type="text" maxlength="8" placeholder="MK" />
+              </label>
+            </div>
+            <label class="field-label">
+              Analyst Note
+              <textarea id="inv-notes" class="field-textarea" placeholder="Record evidence checked, verdict rationale, and containment details..."></textarea>
+            </label>
+          </div>
+        </section>
+
+        <!-- 6. Next Action -->
+        <section class="panel-section" aria-labelledby="sec-next-action">
+          <h3 id="sec-next-action" class="section-title">6. Next Action</h3>
+          <div class="next-action-row">
+            <label class="sr-only" for="inv-action-select">Next action</label>
+            <select id="inv-action-select" class="field-select">
+              <option value="CONTAIN">Contain (Block IP / Lock Account)</option>
+              <option value="ESCALATE">Escalate to Tier 2 / IR</option>
+              <option value="TUNE_RULE">Tune Detection Rule</option>
+              <option value="CLOSE">Close Incident</option>
+            </select>
+            <button type="button" id="inv-save-btn" class="btn btn-primary">Record &amp; Save</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Inline State-Change Confirmation Bar -->
+  <div id="confirm-bar" class="confirm-bar is-hidden" role="alertdialog" aria-labelledby="confirm-msg">
+    <span id="confirm-msg"></span>
+    <button type="button" id="confirm-yes" class="btn btn-primary">Confirm (Enter)</button>
+    <button type="button" id="confirm-no" class="btn">Cancel (Esc)</button>
+  </div>
+
+  <!-- Keyboard Shortcut Sheet -->
+  <div id="shortcut-dialog" class="shortcut-dialog is-hidden" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">
+    <div class="shortcut-card">
+      <header>
+        <h2 id="shortcut-title">Keyboard Shortcuts</h2>
+        <button type="button" id="close-shortcuts-btn" class="btn">Esc ✕</button>
+      </header>
+      <table class="shortcut-table">
+        <tbody>
+          <tr><td><kbd>j</kbd> / <kbd>k</kbd></td><td>Move selection down / up the queue</td></tr>
+          <tr><td><kbd>Enter</kbd></td><td>Open investigation panel for selected alert</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close panel, shortcut sheet, or cancel confirmation</td></tr>
+          <tr><td><kbd>a</kbd></td><td>Acknowledge selected alert (with confirmation)</td></tr>
+          <tr><td><kbd>r</kbd></td><td>Resolve selected alert (with confirmation)</td></tr>
+          <tr><td><kbd>f</kbd></td><td>Mark selected alert as False Positive (with confirmation)</td></tr>
+          <tr><td><kbd>e</kbd></td><td>Escalate selected alert (with confirmation)</td></tr>
+          <tr><td><kbd>/</kbd></td><td>Focus search box</td></tr>
+          <tr><td><kbd>?</kbd></td><td>Open / close this shortcut sheet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
