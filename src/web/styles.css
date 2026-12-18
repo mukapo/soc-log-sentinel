@@ -350,16 +350,21 @@ body {
   text-align: right;
 }
 
-/* Column widths for dense 9-field single-line rows */
-.col-sev   { width: 92px; }
+/* Column widths for dense 9-field single-line rows at 1440px (no clipping) */
+.col-sev   { width: 88px; }
 .col-rule  { width: 78px; }
 .col-name  { width: 22%; }
-.col-mitre { width: 115px; }
+.col-mitre { width: 102px; }
 .col-host  { width: 16%; }
-.col-acct  { width: 12%; }
-.col-time  { width: 148px; }
-.col-state { width: 118px; }
-.col-owner { width: 84px; }
+.col-acct  { width: 11%; }
+.col-time  { width: 172px; }
+.col-state { width: 112px; }
+.col-owner { width: 118px; }
+
+.queue-table thead th:last-child,
+.queue-row td:last-child {
+  padding-right: 20px;
+}
 
 /* Compact mode when investigation panel is open: drop Alert, MITRE, Owner columns */
 .workspace--panel-open .queue-table {

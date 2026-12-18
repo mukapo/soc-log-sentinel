@@ -119,9 +119,9 @@
     const day = String(d.getUTCDate()).padStart(2, "0");
     const diffMin = Math.max(0, Math.round((Date.now() - ms) / 60000));
     let rel;
-    if (diffMin < 60) rel = `${diffMin}m ago`;
-    else if (diffMin < 1440) rel = `${Math.round(diffMin / 60)}h ago`;
-    else rel = `${Math.round(diffMin / 1440)}d ago`;
+    if (diffMin < 60) rel = `${diffMin}m`;
+    else if (diffMin < 1440) rel = `${Math.round(diffMin / 60)}h`;
+    else rel = `${Math.round(diffMin / 1440)}d`;
     return `${mon} ${day} ${hh}:${mm} · ${rel}`;
   }
 
