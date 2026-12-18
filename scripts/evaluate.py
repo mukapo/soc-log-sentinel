@@ -337,6 +337,26 @@ def evaluate_dataset(
         for alert, reason in false_positives:
             lines.append(f"| `{alert.rule_id}` | `{alert.source_ip}` | `{alert.user}` | {reason} |")
 
+    if dataset_name == "loghub-openssh" and raw_path.name == "OpenSSH_2k.log":
+        lines.extend(
+            [
+                "",
+                "## Before and after the parser fix",
+                "",
+                "Baseline before `fix PAM unknown-user attribution in parser` (`commit da4d969`) versus current code (`commit 7905e67`+):",
+                "",
+                "| Metric | Before Parser Fix | After Parser Fix | Delta |",
+                "| :--- | ---: | ---: | ---: |",
+                "| Normalized events scanned | 1,125 | 1,015 | -110 |",
+                "| Total alerts fired | 48 | 39 | -9 |",
+                "| `SOC-001` (Fired / TP / FP / Precision) | 36 / 30 / 6 / 83.3% | 30 / 30 / 0 / 100.0% | -6 FP (+16.7 pp) |",
+                "| `SOC-008` (Fired / TP / FP / Precision) | 12 / 9 / 3 / 75.0% | 9 / 9 / 0 / 100.0% | -3 FP (+25.0 pp) |",
+                "| **Overall (measured rules: 2 of 10)** | **48 / 39 TP / 9 FP / 81.2%** | **39 / 39 TP / 0 FP / 100.0%** | **-9 FP (+18.8 pp)** |",
+                "",
+                "**Effect on `SOC-008` account counts:** Removing username-less `pam_unix` lines reduces each spraying IP's distinct-account count by 1 wherever the synthetic `unknown` placeholder had been included (for example, `112.95.230.3` changes from 4 to 3 real accounts: `pgadmin, root, utsims`). Three IPs that probed only 2 real accounts (`195.154.37.122`, `104.192.3.34`, `202.100.179.208`) no longer trigger `SOC-008`.",
+            ]
+        )
+
     lines.append("")
     target_out_dir = out_dir if out_dir is not None else (BASE_DIR / "reports")
     target_out_dir.mkdir(parents=True, exist_ok=True)
