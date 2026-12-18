@@ -62,6 +62,12 @@
     invNotes: document.getElementById("inv-notes"),
     invActionSelect: document.getElementById("inv-action-select"),
     invSaveBtn: document.getElementById("inv-save-btn"),
+    confirmBar: document.getElementById("confirm-bar"),
+    confirmMsg: document.getElementById("confirm-msg"),
+    confirmYes: document.getElementById("confirm-yes"),
+    confirmNo: document.getElementById("confirm-no"),
+    shortcutDialog: document.getElementById("shortcut-dialog"),
+    closeShortcutsBtn: document.getElementById("close-shortcuts-btn"),
   };
 
   function alertKey(a) {
@@ -465,6 +471,145 @@
     await persistTriageDecision(alert, { status, verdict, owner, notes, next_action });
   });
 
+  function openShortcutSheet() {
+    el.shortcutDialog.classList.remove("is-hidden");
+    el.closeShortcutsBtn.focus();
+  }
+
+  function closeShortcutSheet() {
+    el.shortcutDialog.classList.add("is-hidden");
+  }
+
+  function requestStateConfirm(label, patch) {
+    const alert = state.filteredAlerts[state.selectedIndex];
+    if (!alert) return;
+    state.pendingConfirm = { alert, patch };
+    el.confirmMsg.textContent = `${label} ${alert.rule_id} (${alert.source_ip || alert.host})?`;
+    el.confirmBar.classList.remove("is-hidden");
+    el.confirmYes.focus();
+  }
+
+  function cancelConfirm() {
+    state.pendingConfirm = null;
+    el.confirmBar.classList.add("is-hidden");
+  }
+
+  async function executeConfirm() {
+    if (!state.pendingConfirm) return;
+    const { alert, patch } = state.pendingConfirm;
+    cancelConfirm();
+    await persistTriageDecision(alert, patch);
+  }
+
+  function ensureSelectionVisible() {
+    const ROW_HEIGHT = 34;
+    if (state.selectedIndex < 0) return;
+    const rowTop = state.selectedIndex * ROW_HEIGHT;
+    const rowBottom = rowTop + ROW_HEIGHT;
+    const viewTop = el.queueScroll.scrollTop;
+    const viewBottom = viewTop + el.queueScroll.clientHeight - 34;
+    if (rowTop < viewTop) el.queueScroll.scrollTop = rowTop;
+    else if (rowBottom > viewBottom) el.queueScroll.scrollTop = Math.max(0, rowBottom - el.queueScroll.clientHeight + 34);
+  }
+
+  el.shortcutsBtn.addEventListener("click", openShortcutSheet);
+  el.closeShortcutsBtn.addEventListener("click", closeShortcutSheet);
+  el.confirmYes.addEventListener("click", executeConfirm);
+  el.confirmNo.addEventListener("click", cancelConfirm);
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    const inInput = tag === "input" || tag === "textarea" || tag === "select";
+
+    if (e.key === "Escape") {
+      if (state.pendingConfirm) {
+        e.preventDefault();
+        cancelConfirm();
+        return;
+      }
+      if (!el.shortcutDialog.classList.contains("is-hidden")) {
+        e.preventDefault();
+        closeShortcutSheet();
+        return;
+      }
+      if (inInput) {
+        e.target.blur();
+        return;
+      }
+      if (!el.panel.classList.contains("is-hidden")) {
+        e.preventDefault();
+        closeInvestigationPanel();
+      }
+      return;
+    }
+
+    if (state.pendingConfirm && e.key === "Enter") {
+      e.preventDefault();
+      executeConfirm();
+      return;
+    }
+
+    if (inInput) return;
+
+    if (e.key === "?") {
+      e.preventDefault();
+      if (el.shortcutDialog.classList.contains("is-hidden")) openShortcutSheet();
+      else closeShortcutSheet();
+      return;
+    }
+
+    if (e.key === "/") {
+      e.preventDefault();
+      el.searchInput.focus();
+      el.searchInput.select();
+      return;
+    }
+
+    if (e.key === "j") {
+      e.preventDefault();
+      if (!state.filteredAlerts.length) return;
+      state.selectedIndex = Math.min(state.filteredAlerts.length - 1, state.selectedIndex + 1);
+      ensureSelectionVisible();
+      renderQueueRows();
+      return;
+    }
+
+    if (e.key === "k") {
+      e.preventDefault();
+      if (!state.filteredAlerts.length) return;
+      state.selectedIndex = Math.max(0, state.selectedIndex - 1);
+      ensureSelectionVisible();
+      renderQueueRows();
+      return;
+    }
+
+    if (e.key === "Enter" && state.selectedIndex >= 0) {
+      e.preventDefault();
+      openInvestigationPanel(state.selectedIndex);
+      return;
+    }
+
+    if (e.key === "a") {
+      e.preventDefault();
+      requestStateConfirm("Acknowledge", { status: "ACKNOWLEDGED" });
+      return;
+    }
+    if (e.key === "r") {
+      e.preventDefault();
+      requestStateConfirm("Resolve", { status: "RESOLVED", next_action: "CLOSE" });
+      return;
+    }
+    if (e.key === "f") {
+      e.preventDefault();
+      requestStateConfirm("Mark False Positive", { status: "FALSE_POSITIVE", verdict: "FALSE_POSITIVE", next_action: "TUNE_RULE" });
+      return;
+    }
+    if (e.key === "e") {
+      e.preventDefault();
+      requestStateConfirm("Escalate", { status: "ACKNOWLEDGED", verdict: "NEEDS_ESCALATION", next_action: "ESCALATE" });
+    }
+  });
+
   window.addEventListener("DOMContentLoaded", async () => {
     const qs = new URLSearchParams(window.location.search);
     const sample = qs.get("sample") || "openssh_real";
@@ -475,6 +620,9 @@
     const openIdx = qs.get("open");
     if (openIdx !== null && state.filteredAlerts[Number(openIdx)]) {
       await openInvestigationPanel(Number(openIdx));
+    }
+    if (qs.get("shortcuts") === "1") {
+      openShortcutSheet();
     }
   });
 })();
