@@ -11,7 +11,7 @@ Zero-dependency Python 3 log-analysis and triage tool that parses Windows Securi
 
 ## What It Detects
 
-Ten static and count-based rules implemented in [`src/detector.py`](src/detector.py). See [`docs/DETECTIONS.md`](docs/DETECTIONS.md) for per-rule rationale, triggering log lines, and false-positive cases.
+Ten static and count-based rules implemented in [`src/detector.py`](src/detector.py). See [`docs/DETECTIONS.md`](docs/DETECTIONS.md) for per-rule rationale, triggering log lines, benign false-positive cases, and evaluation grading criteria.
 
 | Rule ID | Telemetry Layer | Detection | MITRE ATT&CK | Severity |
 | :--- | :--- | :--- | :--- | :--- |
@@ -46,18 +46,21 @@ Ten static and count-based rules implemented in [`src/detector.py`](src/detector
 Requires **Python 3.9+** and **zero third-party packages**.
 
 ```bash
-# 1. Verify CLI help and run unit tests
+# 1. Verify CLI help and run the 14-test offline unit suite
 python3 src/detector.py --help
 python3 -m unittest discover -s tests -v
 
-# 2. Fetch real public Loghub datasets into datasets/raw/ (git-ignored)
-python3 scripts/fetch_datasets.py --dataset loghub-openssh
+# 2. Fetch all four public Loghub datasets into datasets/raw/ (git-ignored)
+python3 scripts/fetch_datasets.py --dataset all
 
-# 3. Run the detector over the public OpenSSH log (writes JSON + HTML reports)
+# 3. Run the detector over OpenSSH_2k.log (writes JSON + HTML reports)
 python3 src/detector.py --input datasets/raw/OpenSSH_2k.log --out-dir output/sample_run
 
-# 4. Reproduce the per-rule precision evaluation report
+# 4. Reproduce all four evaluation reports
 python3 scripts/evaluate.py --dataset loghub-openssh --threshold 4
+python3 scripts/evaluate.py --dataset loghub-linux --threshold 4
+python3 scripts/evaluate.py --dataset loghub-windows --threshold 4
+python3 scripts/evaluate.py --dataset loghub-apache --threshold 4
 
 # 5. Launch the local web triage console at http://127.0.0.1:8080
 python3 src/web_app.py
@@ -75,36 +78,42 @@ python3 src/detector.py --input data/sample_web_access.log --out-dir output
 
 ## Evaluation Results
 
-All figures below are generated directly by [`scripts/evaluate.py`](scripts/evaluate.py) over real public datasets from [logpai/loghub](https://github.com/logpai/loghub) (MIT licence). See [`datasets/README.md`](datasets/README.md) for sources and [`reports/sample-run.md`](reports/sample-run.md) for a full 48-alert run with verbatim triggering log lines.
+All figures below are generated directly by [`scripts/evaluate.py`](scripts/evaluate.py) over four public datasets from [logpai/loghub](https://github.com/logpai/loghub) (MIT licence). Every alert is graded as `TP`, `FP`, or `UNMEASURED`; precision is computed strictly over `TP + FP` (unmeasured rules are excluded from the denominator). See [`datasets/README.md`](datasets/README.md) for dataset sources and licences.
 
-### Primary Run: `loghub-openssh` (`OpenSSH_2k.log` — 2,000 raw lines, 1,125 normalized events)
+### Dataset Runs Summary
 
-Reproduce with: `python3 scripts/evaluate.py --dataset loghub-openssh --threshold 4`  
-Full report: [`reports/evaluation-loghub-openssh.md`](reports/evaluation-loghub-openssh.md)
+| Dataset | Command | Raw Lines | Normalized Events | Measured Rules | Measured Alerts (TP / FP) | Precision | Report |
+| :--- | :--- | ---: | ---: | :---: | :---: | ---: | :--- |
+| `loghub-openssh` | `python3 scripts/evaluate.py --dataset loghub-openssh --threshold 4` | 2,000 | 1,015 | 2 of 10 | 39 (39 TP / 0 FP) | 100.0% | [`evaluation-loghub-openssh.md`](reports/evaluation-loghub-openssh.md) |
+| `loghub-linux` | `python3 scripts/evaluate.py --dataset loghub-linux --threshold 4` | 2,000 | 372 | 1 of 10 | 28 (28 TP / 0 FP) | 100.0% | [`evaluation-loghub-linux.md`](reports/evaluation-loghub-linux.md) |
+| `loghub-windows` | `python3 scripts/evaluate.py --dataset loghub-windows --threshold 4` | 2,000 | 0 | 0 of 10 | 0 (0 TP / 0 FP) | N/A | [`evaluation-loghub-windows.md`](reports/evaluation-loghub-windows.md) |
+| `loghub-apache` | `python3 scripts/evaluate.py --dataset loghub-apache --threshold 4` | 2,000 | 0 | 0 of 10 | 0 (0 TP / 0 FP) | N/A | [`evaluation-loghub-apache.md`](reports/evaluation-loghub-apache.md) |
 
-| Rule ID | MITRE | Alerts Fired | Confirmed TP | False Positives | Precision |
-| :--- | :--- | ---: | ---: | ---: | ---: |
-| `SOC-001` | `T1110.001` | 36 | 30 | 6 | 83.3% |
-| `SOC-002` | `T1078` | 0 | 0 | 0 | N/A |
-| `SOC-003` .. `SOC-007` | Windows / Sudo | 0 | 0 | 0 | N/A |
-| `SOC-008` | `T1110.003` | 12 | 9 | 3 | 75.0% |
-| `SOC-009` .. `SOC-010` | HTTP Access | 0 | 0 | 0 | N/A |
-| **Total** | — | **48** | **39** | **9** | **81.2%** |
+### Per-Rule Coverage & Precision Across All Ten Rules
 
-### Secondary Run: `loghub-linux` (`Linux_2k.log` — 2,000 raw lines, 489 normalized events)
+| Rule ID | Measuring Dataset | Alerts Fired | TP / FP / Unmeasured | Precision | Status / Note |
+| :--- | :--- | ---: | :---: | ---: | :--- |
+| `SOC-001` | `loghub-openssh` (`loghub-linux`) | 30 (28) | 30 / 0 / 0 (28 / 0 / 0) | 100.0% | Measured on both Linux/SSH datasets |
+| `SOC-002` | `loghub-openssh`, `loghub-linux` | 0 | 0 / 0 / 0 | N/A | SSH telemetry present; 0 post-brute-force logins occurred |
+| `SOC-003` | `loghub-windows` (expected: Windows Security EVTX/JSON) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not Security Event ID `4720` |
+| `SOC-004` | `loghub-windows` (expected: Windows Security EVTX/JSON) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not Security Event ID `4732` |
+| `SOC-005` | `loghub-windows` (expected: Windows Security EVTX/JSON) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not Security Event ID `1102` |
+| `SOC-006` | `loghub-windows` (expected: Windows PowerShell / `4688`) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Windows_2k.log` is CBS servicing logs, not PowerShell process logs |
+| `SOC-007` | `loghub-linux` (expected: Linux `auth.log` with `sudo`) | 0 | 0 / 0 / 0 | N/A | `Linux_2k.log` contains no `sudo` commands |
+| `SOC-008` | `loghub-openssh` | 9 | 9 / 0 / 0 | 100.0% | Measured on `OpenSSH_2k.log` (`0` fired on `Linux_2k.log`) |
+| `SOC-009` | `loghub-apache` (expected: HTTP Combined Access Log) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Apache_2k.log` is `error_log` (`mod_jk`), not HTTP access logs |
+| `SOC-010` | `loghub-apache` (expected: HTTP Combined Access Log) | 0 | 0 / 0 / 0 | 0 alerts (gap) | `Apache_2k.log` is `error_log` (`mod_jk`), not HTTP access logs |
 
-Reproduce with: `python3 scripts/evaluate.py --dataset loghub-linux --threshold 4`  
-Full report: [`reports/evaluation-loghub-linux.md`](reports/evaluation-loghub-linux.md)
+### Parser Fix Impact (`loghub-openssh`)
 
-- `SOC-001`: **42** alerts fired (**28 TP / 14 FP — 66.7% precision**). All other rules: `0` alerts (`N/A`).
-
-**Why false positives occurred:** OpenSSH emits paired `pam_unix(sshd:auth): authentication failure` lines (with no `user=` field) alongside `Failed password for invalid user <name>`. The current parser normalizes username-less PAM lines to `user="unknown"`, creating synthetic `SOC-001` alerts for `unknown` and inflating distinct-user counts in `SOC-008`.
+Before commit `7905e67` (`fix PAM unknown-user attribution in parser`), username-less `pam_unix(sshd:auth)` lines were normalized to `user="unknown"`, generating 9 false positives on `OpenSSH_2k.log` (6 `SOC-001`, 3 `SOC-008`; baseline precision **81.2%** across 48 alerts in commit `da4d969`). Skipping username-less PAM lines reduced `loghub-openssh` to **39 alerts (39 TP / 0 FP, 100.0% precision, -9 FP, +18.8 pp)** and `loghub-linux` from **42 alerts (28 TP / 14 FP, 66.7%)** to **28 alerts (28 TP / 0 FP, 100.0%, -14 FP, +33.3 pp)** with zero true positives lost. Full before/after table is in [`reports/evaluation-loghub-openssh.md`](reports/evaluation-loghub-openssh.md) and a raw sample run is in [`reports/sample-run.md`](reports/sample-run.md).
 
 ---
 
 ## What This Does Not Do
 
-- **No correlation time windows or stateful detection:** `SOC-003`..`SOC-007`, `SOC-009`, and `SOC-010` are single-event regex/field matches. `SOC-001`, `SOC-002`, and `SOC-008` aggregate counts across the entire input file without a sliding time window (e.g., failures 4 hours apart still accumulate).
+- **No public Windows Security EVTX/JSON or HTTP Combined Access Log evaluation yet (open follow-up):** Loghub's `Windows_2k.log` contains CBS servicing logs (0 Security Event IDs) and `Apache_2k.log` contains `error_log` (`mod_jk`) entries (0 HTTP request URIs/User-Agents), so `SOC-003`..`SOC-006`, `SOC-009`, and `SOC-010` fire `0` alerts on those public files and are currently verified only by unit tests and synthetic fixtures. Adding a public Windows Security Event Log dataset and an HTTP Combined Access Log attack dataset is an open follow-up item.
+- **No correlation time windows or stateful detection:** `SOC-003`..`SOC-007`, `SOC-009`, and `SOC-010` are single-event regex/field matches. `SOC-001`, `SOC-002`, and `SOC-008` aggregate counts across the entire input file without a sliding time window.
 - **No live log ingestion pipeline:** There is no syslog listener, Windows Event Forwarding collector, or streaming agent. It operates on static files (or on-demand macOS `/usr/bin/log` snapshots).
 - **No alert suppression, allowlisting, or deduplication:** Authorized scanners, IT automation accounts, and repeat alerts across consecutive runs are not suppressed.
 - **No coverage beyond the ten rules:** Attacks outside `SOC-001`..`SOC-010` (such as lateral movement via SMB/WMI, DNS tunneling, or kernel exploits) are not detected.
@@ -114,7 +123,7 @@ Full report: [`reports/evaluation-loghub-linux.md`](reports/evaluation-loghub-li
 
 ## Documentation & Licence
 
-- [Per-Rule Detection Rationale & False-Positive Cases](docs/DETECTIONS.md)
+- [Per-Rule Detection Rationale & Classification Criteria](docs/DETECTIONS.md)
 - [Architecture & Normalization Pipeline](docs/ARCHITECTURE.md)
 - [Public Datasets & Licences](datasets/README.md)
 - [Background Context Notes](docs/MARKET.md)
