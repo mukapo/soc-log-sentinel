@@ -47,6 +47,7 @@
     queueScroll: document.getElementById("queue-scroll"),
     queueBody: document.getElementById("queue-body"),
     stateContainer: document.getElementById("state-container"),
+    workspace: document.querySelector(".workspace"),
     panel: document.getElementById("investigation-panel"),
     closePanelBtn: document.getElementById("close-panel-btn"),
     invSevWrap: document.getElementById("inv-sev-wrap"),
@@ -210,23 +211,34 @@
     renderQueueRows();
   }
 
+  function formatAccountLabel(userStr, isCompact) {
+    const parts = String(userStr || "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      return isCompact ? `${parts.length} accounts` : `${parts[0]} (+${parts.length - 1})`;
+    }
+    return parts[0] || "--";
+  }
+
   function buildRowHtml(a, idx) {
     const rec = getRecord(a);
+    const isCompact = el.workspace.classList.contains("workspace--panel-open");
     const mitreId = String(a.mitre_technique || "").split(" ")[0];
-    const hostIp = a.source_ip ? `${a.host} · ${a.source_ip}` : a.host;
+    const hostIp = isCompact ? (a.source_ip || a.host) : (a.source_ip ? `${a.host} · ${a.source_ip}` : a.host);
+    const acctDisplay = formatAccountLabel(a.user, isCompact);
     const stateLabel = rec.status.replace("_", " ");
     const ownerLabel = rec.owner ? rec.owner : "Unassigned";
+    const ownerInitials = rec.owner ? rec.owner : "--";
     const selectedClass = idx === state.selectedIndex ? " is-selected" : "";
     return `<tr class="queue-row queue-row--${escapeHtml(a.severity)}${selectedClass}" data-index="${idx}" tabindex="-1">
       <td><span class="sev-chip sev-chip--${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span></td>
       <td class="mono">${escapeHtml(a.rule_id)}</td>
-      <td title="${escapeHtml(a.title)}">${escapeHtml(a.title)}</td>
-      <td class="mono cell-muted" title="${escapeHtml(a.mitre_technique)}">${escapeHtml(mitreId)}</td>
-      <td class="mono cell-muted" title="${escapeHtml(hostIp)}">${escapeHtml(hostIp)}</td>
-      <td class="mono" title="${escapeHtml(a.user)}">${escapeHtml(a.user)}</td>
+      <td class="cell-name" title="${escapeHtml(a.title)}">${escapeHtml(a.title)}</td>
+      <td class="mono cell-muted cell-mitre" title="${escapeHtml(a.mitre_technique)}">${escapeHtml(mitreId)}</td>
+      <td class="mono cell-muted" title="${escapeHtml(a.host)} ${escapeHtml(a.source_ip)}">${escapeHtml(hostIp)}</td>
+      <td class="mono" title="${escapeHtml(a.user)}">${escapeHtml(acctDisplay)}</td>
       <td class="cell-time" title="${escapeHtml(a.timestamp)}">${escapeHtml(formatTimestamp(a.timestamp))}</td>
-      <td><span class="state-pill state-pill--${escapeHtml(rec.status)}">${escapeHtml(stateLabel)}</span></td>
-      <td class="mono cell-muted">${escapeHtml(ownerLabel)}</td>
+      <td><span class="state-pill state-pill--${escapeHtml(rec.status)}">${escapeHtml(stateLabel)}</span><span class="owner-badge" title="Owner: ${escapeHtml(ownerLabel)}">${escapeHtml(ownerInitials)}</span></td>
+      <td class="mono cell-muted cell-owner">${escapeHtml(ownerLabel)}</td>
     </tr>`;
   }
 
@@ -477,6 +489,7 @@
     el.invActionSelect.value = rec.next_action || "CONTAIN";
 
     el.panel.classList.remove("is-hidden");
+    el.workspace.classList.add("workspace--panel-open");
     renderQueueRows();
     el.queueScroll.scrollTop = savedScroll;
 
@@ -528,6 +541,8 @@
     const savedScroll = el.queueScroll.scrollTop;
     state.openAlertKey = null;
     el.panel.classList.add("is-hidden");
+    el.workspace.classList.remove("workspace--panel-open");
+    renderQueueRows();
     el.queueScroll.scrollTop = savedScroll;
   }
 

@@ -361,6 +361,42 @@ body {
 .col-state { width: 118px; }
 .col-owner { width: 84px; }
 
+/* Compact mode when investigation panel is open: drop Alert, MITRE, Owner columns */
+.workspace--panel-open .queue-table {
+  table-layout: auto;
+}
+
+.workspace--panel-open .col-name,
+.workspace--panel-open .col-mitre,
+.workspace--panel-open .col-owner,
+.workspace--panel-open .cell-name,
+.workspace--panel-open .cell-mitre,
+.workspace--panel-open .cell-owner {
+  display: none;
+}
+
+.workspace--panel-open .col-sev   { min-width: 86px; width: 86px; }
+.workspace--panel-open .col-rule  { min-width: 78px; width: 78px; }
+.workspace--panel-open .col-host  { min-width: 155px; }
+.workspace--panel-open .col-acct  { min-width: 120px; }
+.workspace--panel-open .col-time  { min-width: 158px; }
+.workspace--panel-open .col-state { min-width: 132px; padding-right: 16px; }
+
+.owner-badge {
+  display: none;
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.workspace--panel-open .owner-badge {
+  display: inline-block;
+}
+
 .queue-row {
   height: var(--row-height);
   border-bottom: 1px solid var(--border-subtle);
