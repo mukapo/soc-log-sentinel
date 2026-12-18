@@ -121,7 +121,7 @@ def enrich_ip(ip_str: str, user_str: str = "") -> dict[str, Any]:
 
 
 def get_entity_context(source_ip: str = "", host: str = "", user: str = "", limit: int = 40) -> list[dict[str, Any]]:
-    """Return surrounding normalized events for the same IP, host, or user in time order."""
+    """Return surrounding normalized events for the same IP (or host/user fallback) in time order."""
     events: list[dict[str, Any]] = LAST_ANALYSIS.get("events", [])
     users_set = {u.strip() for u in user.split(",") if u.strip()}
     matched: list[dict[str, Any]] = []
@@ -129,9 +129,13 @@ def get_entity_context(source_ip: str = "", host: str = "", user: str = "", limi
         ev_ip = str(ev.get("source_ip", ""))
         ev_host = str(ev.get("host", ""))
         ev_user = str(ev.get("user", ""))
-        if (source_ip and ev_ip == source_ip) or (users_set and ev_user in users_set) or (
-            not source_ip and host and ev_host == host
-        ):
+        if source_ip:
+            hit = ev_ip == source_ip
+        elif users_set:
+            hit = ev_user in users_set
+        else:
+            hit = bool(host and ev_host == host)
+        if hit:
             matched.append(
                 {
                     "timestamp": str(ev.get("timestamp", "")),

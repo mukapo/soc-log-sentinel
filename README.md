@@ -30,11 +30,17 @@ Ten static and count-based rules implemented in [`src/detector.py`](src/detector
 
 ## Screenshots
 
-### Web Console — Incident Triage Queue (`OpenSSH_2k.log`)
-![Web Console Alert List](docs/screenshots/web-console-alerts.png)
+### Triage Queue Above the Fold (1440×900, `OpenSSH_2k.log`)
+![Web Console Triage Queue](docs/screenshots/web-console-queue.png)
 
-### Web Console — Investigation Drawer (IP/rDNS Enrichment & Persistent Triage)
-![Web Console Alert Detail](docs/screenshots/web-console-detail.png)
+### Side-by-Side Investigation Panel (6-Section Analyst Bench)
+![Web Console Investigation Panel](docs/screenshots/web-console-investigation.png)
+
+### Keyboard Shortcut Sheet (`?`)
+![Web Console Keyboard Shortcuts](docs/screenshots/web-console-shortcuts.png)
+
+### Honest Empty State (`Apache_2k.log`)
+![Web Console Empty State](docs/screenshots/web-console-empty.png)
 
 ### CLI Execution (`OpenSSH_2k.log`)
 ![CLI Run Output](docs/screenshots/cli-run.png)

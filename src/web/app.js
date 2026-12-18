@@ -97,11 +97,15 @@
 
   function parseTimestampMs(ts) {
     if (!ts) return 0;
+    // Syslog format like "Dec 10 07:28:51" (no year) -> attach current UTC year explicitly
+    const syslogMatch = String(ts).match(/^([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{2}:\d{2}:\d{2})$/);
+    if (syslogMatch) {
+      const year = new Date().getUTCFullYear();
+      const parsed = Date.parse(`${syslogMatch[1]} ${syslogMatch[2]}, ${year} ${syslogMatch[3]} UTC`);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    }
     const direct = Date.parse(ts);
-    if (!Number.isNaN(direct)) return direct;
-    // Syslog format like "Dec 10 07:28:51" -> parse with current year UTC
-    const withYear = Date.parse(`${ts} ${new Date().getUTCFullYear()} UTC`);
-    return Number.isNaN(withYear) ? 0 : withYear;
+    return Number.isNaN(direct) ? 0 : direct;
   }
 
   function formatTimestamp(ts) {
