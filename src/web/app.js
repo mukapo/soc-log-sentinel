@@ -732,6 +732,10 @@
     const openIdx = qs.get("open");
     if (openIdx !== null && state.filteredAlerts[Number(openIdx)]) {
       await openInvestigationPanel(Number(openIdx));
+      if (qs.get("scroll") === "verdict") {
+        const pb = document.querySelector(".panel-body");
+        if (pb) pb.scrollTop = pb.scrollHeight;
+      }
     }
     if (qs.get("shortcuts") === "1") {
       openShortcutSheet();

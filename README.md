@@ -36,6 +36,9 @@ Ten static and count-based rules implemented in [`src/detector.py`](src/detector
 ### Side-by-Side Investigation Panel (6-Section Analyst Bench)
 ![Web Console Investigation Panel](docs/screenshots/web-console-investigation.png)
 
+### Investigation Panel — Verdict & Next Action
+![Web Console Verdict and Next Action](docs/screenshots/web-console-verdict.png)
+
 ### Keyboard Shortcut Sheet (`?`)
 ![Web Console Keyboard Shortcuts](docs/screenshots/web-console-shortcuts.png)
 
