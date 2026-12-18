@@ -47,6 +47,21 @@
     queueScroll: document.getElementById("queue-scroll"),
     queueBody: document.getElementById("queue-body"),
     stateContainer: document.getElementById("state-container"),
+    panel: document.getElementById("investigation-panel"),
+    closePanelBtn: document.getElementById("close-panel-btn"),
+    invSevWrap: document.getElementById("inv-sev-wrap"),
+    invTitle: document.getElementById("inv-title"),
+    invMeta: document.getElementById("inv-meta"),
+    invEvidenceText: document.getElementById("inv-evidence-text"),
+    invLogLine: document.getElementById("inv-log-line"),
+    invContextList: document.getElementById("inv-context-list"),
+    invEnrichment: document.getElementById("inv-enrichment"),
+    invTimeline: document.getElementById("inv-timeline"),
+    invVerdict: document.getElementById("inv-verdict"),
+    invOwner: document.getElementById("inv-owner"),
+    invNotes: document.getElementById("inv-notes"),
+    invActionSelect: document.getElementById("inv-action-select"),
+    invSaveBtn: document.getElementById("inv-save-btn"),
   };
 
   function alertKey(a) {
@@ -302,12 +317,164 @@
   });
   el.exportJsonBtn.addEventListener("click", () => window.open("/api/export?fmt=json", "_blank"));
 
-  window.addEventListener("DOMContentLoaded", () => {
+  function highlightFragment(rawLine, alert) {
+    let safe = escapeHtml(rawLine || alert.evidence || "");
+    const tokens = [alert.source_ip, ...String(alert.user || "").split(",").map((u) => u.trim())]
+      .filter((t) => t && t.length >= 2)
+      .slice(0, 4);
+    for (const tok of tokens) {
+      const escapedTok = escapeHtml(tok).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      safe = safe.replace(new RegExp(escapedTok, "gi"), (m) => `<mark>${m}</mark>`);
+    }
+    return safe;
+  }
+
+  async function openInvestigationPanel(index) {
+    const alert = state.filteredAlerts[index];
+    if (!alert) return;
+    const savedScroll = el.queueScroll.scrollTop;
+    state.selectedIndex = index;
+    state.openAlertKey = alertKey(alert);
+    const rec = getRecord(alert);
+
+    el.invSevWrap.innerHTML = `<span class="sev-chip sev-chip--${escapeHtml(alert.severity)}">${escapeHtml(alert.severity)}</span> <span class="mono" style="margin-left:6px;font-size:11px;color:var(--text-secondary);">${escapeHtml(alert.rule_id)}</span>`;
+    el.invTitle.textContent = alert.title;
+    el.invMeta.textContent = `${alert.mitre_tactic} | ${alert.mitre_technique} | ${alert.host}`;
+
+    // Section 1: What fired & triggering log line
+    el.invEvidenceText.textContent = alert.evidence;
+    el.invLogLine.innerHTML = highlightFragment(alert.evidence, alert);
+
+    // Section 2 & 4 placeholders while fetching entity context
+    el.invContextList.innerHTML = "<li>Loading entity context...</li>";
+    el.invTimeline.innerHTML = `<div class="timeline-item"><span class="timeline-dot"></span><span>Loading timeline...</span></div>`;
+
+    // Section 3 placeholder while fetching enrichment
+    el.invEnrichment.innerHTML = "<dt>Status</dt><dd>Querying local enrichment...</dd>";
+
+    // Section 5 & 6: Verdict, initials, note, next action
+    el.invVerdict.value = rec.verdict || "";
+    el.invOwner.value = rec.owner || "";
+    el.invNotes.value = rec.notes || "";
+    el.invActionSelect.value = rec.next_action || "CONTAIN";
+
+    el.panel.classList.remove("is-hidden");
+    renderQueueRows();
+    el.queueScroll.scrollTop = savedScroll;
+
+    // Fetch entity context + enrichment in parallel
+    const [ctxRes, enrRes] = await Promise.all([
+      fetch(`/api/context?ip=${encodeURIComponent(alert.source_ip || "")}&host=${encodeURIComponent(alert.host || "")}&user=${encodeURIComponent(alert.user || "")}&limit=25`),
+      fetch(`/api/enrich?ip=${encodeURIComponent(alert.source_ip || "")}&user=${encodeURIComponent(alert.user || "")}`),
+    ]);
+
+    if (state.openAlertKey !== alertKey(alert)) return;
+
+    const ctxData = await ctxRes.json();
+    const ctxEvents = ctxData.events || [];
+    if (ctxEvents.length) {
+      const triggerDetails = ctxEvents[0].details || ctxEvents[0].command_line || ctxEvents[0].http_path || alert.evidence;
+      el.invLogLine.innerHTML = highlightFragment(triggerDetails, alert);
+      el.invContextList.innerHTML = ctxEvents
+        .slice(0, 12)
+        .map(
+          (ev) =>
+            `<li><strong>${escapeHtml(ev.timestamp)}</strong> [${escapeHtml(ev.event_id)}] ${escapeHtml(ev.user)}@${escapeHtml(ev.host)} — ${escapeHtml(ev.details || ev.command_line || ev.http_path || ev.status)}</li>`
+        )
+        .join("");
+      el.invTimeline.innerHTML = ctxEvents
+        .slice(0, 8)
+        .map(
+          (ev) =>
+            `<div class="timeline-item"><span class="timeline-dot"></span><span style="color:var(--text-muted);">${escapeHtml(ev.timestamp)}</span><span>${escapeHtml(ev.status || ev.event_id)} (${escapeHtml(ev.user)})</span></div>`
+        )
+        .join("");
+    } else {
+      el.invContextList.innerHTML = "<li>No additional surrounding events found for this entity in the current dataset.</li>";
+      el.invTimeline.innerHTML = `<div class="timeline-item"><span class="timeline-dot"></span><span>${escapeHtml(alert.timestamp)} — Alert triggered (${escapeHtml(alert.rule_id)})</span></div>`;
+    }
+
+    const info = await enrRes.json();
+    el.invEnrichment.innerHTML = `
+      <dt>Source IP</dt><dd>${escapeHtml(info.ip || "--")}</dd>
+      <dt>Scope</dt><dd>${escapeHtml(info.scope || "--")}</dd>
+      <dt>Reverse DNS</dt><dd>${escapeHtml(info.rdns || "--")}</dd>
+      <dt>Geolocation</dt><dd>${escapeHtml(info.geo || "--")}</dd>
+      <dt>First Seen</dt><dd>${escapeHtml(info.first_seen || "N/A")}</dd>
+      <dt>Last Seen</dt><dd>${escapeHtml(info.last_seen || "N/A")}</dd>
+      <dt>Dataset Hits</dt><dd>${escapeHtml(String(info.ip_occurrences || 0))} IP events · ${escapeHtml((info.seen_on_hosts || []).join(", ") || "none")}</dd>
+    `;
+  }
+
+  function closeInvestigationPanel() {
+    const savedScroll = el.queueScroll.scrollTop;
+    state.openAlertKey = null;
+    el.panel.classList.add("is-hidden");
+    el.queueScroll.scrollTop = savedScroll;
+  }
+
+  async function persistTriageDecision(alert, patch) {
+    const key = alertKey(alert);
+    const existing = getRecord(alert);
+    const payload = {
+      key,
+      status: patch.status !== undefined ? patch.status : existing.status,
+      verdict: patch.verdict !== undefined ? patch.verdict : existing.verdict,
+      owner: patch.owner !== undefined ? patch.owner : existing.owner,
+      notes: patch.notes !== undefined ? patch.notes : existing.notes,
+      next_action: patch.next_action !== undefined ? patch.next_action : existing.next_action,
+    };
+    const res = await fetch("/api/triage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (res.ok && data.triage_state) {
+      state.triageState = data.triage_state;
+      const savedScroll = el.queueScroll.scrollTop;
+      applyFiltersAndSort();
+      el.queueScroll.scrollTop = savedScroll;
+    }
+  }
+
+  function deriveStatusFromVerdictAction(verdict, action) {
+    if (verdict === "FALSE_POSITIVE") return "FALSE_POSITIVE";
+    if (action === "CLOSE") return "RESOLVED";
+    if (verdict === "NEEDS_ESCALATION" || action === "ESCALATE") return "ACKNOWLEDGED";
+    return "ACKNOWLEDGED";
+  }
+
+  el.queueBody.addEventListener("click", (e) => {
+    const row = e.target.closest("tr.queue-row");
+    if (!row) return;
+    const idx = Number(row.getAttribute("data-index"));
+    if (!Number.isNaN(idx)) openInvestigationPanel(idx);
+  });
+
+  el.closePanelBtn.addEventListener("click", closeInvestigationPanel);
+
+  el.invSaveBtn.addEventListener("click", async () => {
+    const alert = state.filteredAlerts.find((a) => alertKey(a) === state.openAlertKey);
+    if (!alert) return;
+    const verdict = el.invVerdict.value;
+    const owner = el.invOwner.value.trim();
+    const notes = el.invNotes.value.trim();
+    const next_action = el.invActionSelect.value;
+    const status = deriveStatusFromVerdictAction(verdict, next_action);
+    await persistTriageDecision(alert, { status, verdict, owner, notes, next_action });
+  });
+
+  window.addEventListener("DOMContentLoaded", async () => {
     const qs = new URLSearchParams(window.location.search);
     const sample = qs.get("sample") || "openssh_real";
     if (el.datasetSelect.querySelector(`option[value="${sample}"]`)) {
       el.datasetSelect.value = sample;
     }
-    loadSampleDataset(sample);
+    await loadSampleDataset(sample);
+    const openIdx = qs.get("open");
+    if (openIdx !== null && state.filteredAlerts[Number(openIdx)]) {
+      await openInvestigationPanel(Number(openIdx));
+    }
   });
 })();
