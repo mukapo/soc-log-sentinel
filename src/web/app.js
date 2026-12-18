@@ -232,12 +232,67 @@
   let searchTimer = null;
   let scrollRaf = null;
 
+  function renderLoadingSkeleton() {
+    el.stateContainer.innerHTML = "";
+    const rows = [];
+    for (let i = 0; i < 10; i++) {
+      rows.push(
+        `<tr class="queue-row" aria-hidden="true">${'<td><span class="skeleton-bar"></span></td>'.repeat(9)}</tr>`
+      );
+    }
+    el.queueBody.innerHTML = rows.join("");
+  }
+
+  function renderErrorState(err) {
+    el.queueBody.innerHTML = "";
+    const endpoint = err.endpoint || "/api/analyze";
+    const reproduce = err.reproduce || "python3 src/detector.py --input datasets/raw/OpenSSH_2k.log --out-dir output";
+    el.stateContainer.innerHTML = `<div class="state-banner" role="alert">
+      <h2>Failed to load or analyze dataset</h2>
+      <p><strong>Error:</strong> ${escapeHtml(err.error || "Unexpected server error")}</p>
+      <p><strong>Endpoint:</strong> <span class="mono">${escapeHtml(endpoint)}</span></p>
+      <p><strong>Reproduce locally:</strong></p>
+      <code>${escapeHtml(reproduce)}</code>
+    </div>`;
+  }
+
+  function renderEmptyState() {
+    el.queueBody.innerHTML = "";
+    const ds = state.meta.dataset || "Selected dataset";
+    const scannedAt = state.meta.scanned_at || "just now";
+    const rawLines = state.meta.raw_lines || 0;
+    const totalEvents = state.meta.total_events || 0;
+
+    let meaning;
+    if (state.allAlerts.length > 0) {
+      meaning = `${state.allAlerts.length} alert(s) exist in this dataset, but none match the active search or filter criteria. Clear one or more filter chips above to view them.`;
+    } else if (totalEvents === 0) {
+      meaning = `Zero lines matched the parser's supported telemetry formats (Windows Security JSON/CSV, Linux SSH/PAM/sudo, or HTTP Combined Access Logs). "No alerts" here means this file's telemetry layer is not covered by SOC-001..SOC-010, not that the host is guaranteed clean.`;
+    } else {
+      meaning = `All ${totalEvents} normalized events were evaluated against SOC-001..SOC-010 and no rule threshold or pattern fired. Attacks outside those ten rules are not covered.`;
+    }
+
+    el.stateContainer.innerHTML = `<div class="state-banner" role="status">
+      <h2>No alerts to triage</h2>
+      <p><strong>Dataset scanned:</strong> <span class="mono">${escapeHtml(ds)}</span></p>
+      <p><strong>Scanned at:</strong> <span class="mono">${escapeHtml(scannedAt)}</span> · <strong>Raw lines:</strong> <span class="mono">${rawLines.toLocaleString()}</span> · <strong>Normalized events:</strong> <span class="mono">${totalEvents.toLocaleString()}</span></p>
+      <p>${escapeHtml(meaning)}</p>
+    </div>`;
+  }
+
   function renderQueueRows() {
+    if (state.isLoading) {
+      renderLoadingSkeleton();
+      return;
+    }
+    if (state.errorInfo) {
+      renderErrorState(state.errorInfo);
+      return;
+    }
     el.stateContainer.innerHTML = "";
     const total = state.filteredAlerts.length;
     if (!total) {
-      el.queueBody.innerHTML = "";
-      el.stateContainer.innerHTML = `<div class="state-banner"><h2>No alerts in queue</h2><p>Dataset: ${escapeHtml(state.meta.dataset || "None")} (${state.meta.total_events || 0} normalized events).</p></div>`;
+      renderEmptyState();
       return;
     }
 
@@ -273,6 +328,8 @@
   async function analyzeRaw(raw, datasetLabel) {
     state.isLoading = true;
     state.errorInfo = null;
+    closeInvestigationPanel();
+    renderLoadingSkeleton();
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -281,7 +338,9 @@
       });
       const data = await res.json();
       if (!res.ok || data.error) {
+        state.isLoading = false;
         state.errorInfo = data;
+        renderErrorState(data);
         return;
       }
       state.allAlerts = (data.report && data.report.alerts) || [];
@@ -293,24 +352,34 @@
         total_events: (data.report && data.report.total_events) || 0,
       };
       state.selectedIndex = state.allAlerts.length ? 0 : -1;
-      applyFiltersAndSort();
-    } finally {
       state.isLoading = false;
+      applyFiltersAndSort();
+    } catch (err) {
+      state.isLoading = false;
+      state.errorInfo = { error: String(err), endpoint: "/api/analyze" };
+      renderErrorState(state.errorInfo);
     }
   }
 
   async function loadSampleDataset(kind) {
     state.isLoading = true;
+    state.errorInfo = null;
+    closeInvestigationPanel();
+    renderLoadingSkeleton();
     try {
       const res = await fetch(`/api/sample?type=${encodeURIComponent(kind)}`);
       const data = await res.json();
       if (!res.ok || data.error) {
+        state.isLoading = false;
         state.errorInfo = data;
+        renderErrorState(data);
         return;
       }
       await analyzeRaw(data.raw, data.dataset || kind);
-    } finally {
+    } catch (err) {
       state.isLoading = false;
+      state.errorInfo = { error: String(err), endpoint: `/api/sample?type=${kind}` };
+      renderErrorState(state.errorInfo);
     }
   }
 
