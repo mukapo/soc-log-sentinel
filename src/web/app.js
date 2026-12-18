@@ -35,7 +35,6 @@
     cntHigh: document.getElementById("cnt-high"),
     cntMed: document.getElementById("cnt-med"),
     cntLow: document.getElementById("cnt-low"),
-    activeSortLabel: document.getElementById("active-sort-label"),
     searchInput: document.getElementById("search-input"),
     shortcutsBtn: document.getElementById("shortcuts-btn"),
     exportJsonBtn: document.getElementById("export-json-btn"),
@@ -146,7 +145,6 @@
     el.cntHigh.textContent = String(high);
     el.cntMed.textContent = String(med);
     el.cntLow.textContent = String(low);
-    el.activeSortLabel.textContent = SORT_LABELS[state.sortBy] || state.sortBy;
   }
 
   function renderFilterChips() {
