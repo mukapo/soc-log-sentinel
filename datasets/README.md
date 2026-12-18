@@ -10,6 +10,8 @@ Raw downloaded log files live in `datasets/raw/` (git-ignored) so large external
 | `loghub-linux` | [logpai/loghub](https://github.com/logpai/loghub/tree/master/Linux) | `Linux_2k.log` | MIT | 2,000 lines of real Linux syslog/PAM (`sshd`, `ftpd`, `su`) authentication logs. |
 | `loghub-windows` | [logpai/loghub](https://github.com/logpai/loghub/tree/master/Windows) | `Windows_2k.log` | MIT | 2,000 lines of real Windows Component-Based Servicing (CBS) logs. |
 | `loghub-apache` | [logpai/loghub](https://github.com/logpai/loghub/tree/master/Apache) | `Apache_2k.log` | MIT | 2,000 lines of real Apache HTTP server error/status logs. |
+| `mordor-security` | [OTRF/Security-Datasets](https://github.com/OTRF/Security-Datasets) | `mordor_security.json` | GPL-3.0 | Real Windows Security (`4624`, `4688`, `1102`) & PowerShell (`4104`) telemetry from OTRF Mordor attack runs (`T1059.001`, `T1070.001`). |
+| `csic-2010-web` | [CSIC 2010 HTTP Dataset](https://github.com/msudol/Web-Application-Attack-Datasets) | `csic_2010_web_2k.log` | Academic (CSIC) | First 2,000 labelled anomalous HTTP requests (SQLi, XSS, path traversal) formatted as Apache Combined Access Logs. |
 
 ## How to Fetch
 
