@@ -98,7 +98,7 @@ This document explains each rule implemented in `src/detector.py`: the MITRE ATT
   Dec 10 07:28:05 LabSZ sshd[24245]: Failed password for invalid user pgadmin from 112.95.230.3 port 54087 ssh2
   Dec 10 07:28:28 LabSZ sshd[24265]: Failed password for invalid user utsims from 112.95.230.3 port 41506 ssh2
   ```
-- **Benign False-Positive Case:** Multiple employees behind a single corporate NAT gateway mistyping their own passwords over the course of a day, or paired `pam_unix` lines without a `user=` field inflating the distinct-account count with synthetic `unknown` entries (documented in `reports/evaluation-loghub-openssh.md`).
+- **Benign False-Positive Case:** Multiple employees behind a single corporate NAT gateway mistyping their own passwords over the course of a day. *(Parser note: `parse_auth_log_lines()` in `src/detector.py` skips `pam_unix` authentication failure lines that lack a `user=` field rather than attributing them to a synthetic `"unknown"` account, because OpenSSH logs the real username on the paired `Invalid user` / `Failed password` lines.)*
 
 ---
 

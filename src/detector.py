@@ -144,12 +144,19 @@ def parse_auth_log_lines(lines: list[str]) -> list[dict[str, Any]]:
                 }
             )
         elif m := PAM_AUTH_FAIL_RE.match(line):
+            # Skip PAM failure lines that carry no `user=` field so account-based rules
+            # (SOC-001, SOC-002, SOC-008) never aggregate a synthetic "unknown" user.
+            # OpenSSH already logs the concrete username on the paired `Invalid user` /
+            # `Failed password` lines for the same connection.
+            pam_user = (m.group("user") or "").strip()
+            if not pam_user:
+                continue
             events.append(
                 {
                     "timestamp": m.group("ts"),
                     "host": m.group("host"),
                     "event_id": 4625,
-                    "user": m.group("user") or "unknown",
+                    "user": pam_user,
                     "source_ip": m.group("ip"),
                     "status": "Failure",
                     "platform": "linux_ssh",
