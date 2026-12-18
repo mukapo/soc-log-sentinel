@@ -81,6 +81,25 @@ class TestSocDetector(unittest.TestCase):
         self.assertEqual(report.risk_score, 0)
         self.assertEqual(report.risk_level, "LOW")
 
+    def test_pam_without_user_does_not_create_unknown_account_or_false_spray(self) -> None:
+        raw_log = "\n".join([
+            "Dec 10 07:11:42 LabSZ sshd[24224]: Invalid user chen from 202.100.179.208",
+            "Dec 10 07:11:42 LabSZ sshd[24224]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=202.100.179.208 ",
+            "Dec 10 07:11:44 LabSZ sshd[24224]: Failed password for invalid user chen from 202.100.179.208 port 32484 ssh2",
+            "Dec 10 10:55:07 LabSZ sshd[24914]: Invalid user cheng from 202.100.179.208",
+            "Dec 10 10:55:07 LabSZ sshd[24914]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=202.100.179.208 ",
+            "Dec 10 10:55:10 LabSZ sshd[24914]: Failed password for invalid user cheng from 202.100.179.208 port 32891 ssh2",
+        ])
+        events = parse_raw_text(raw_log)
+        self.assertFalse(any(e.get("user") == "unknown" for e in events))
+        alerts = detect_threats(events, brute_force_threshold=4)
+        self.assertEqual(alerts, [])
+
+    def test_bracketed_non_json_log_does_not_crash_auto_parser(self) -> None:
+        raw_log = "[Sun Dec 04 04:47:44 2005] [error] mod_jk child workerEnv in error state 6"
+        events = parse_raw_text(raw_log)
+        self.assertEqual(events, [])
+
 
 if __name__ == "__main__":
     unittest.main()
