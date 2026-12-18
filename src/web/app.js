@@ -226,15 +226,49 @@
     </tr>`;
   }
 
+  const ROW_HEIGHT = 34;
+  const OVERSCAN = 12;
+  const SEARCH_DEBOUNCE_MS = 150;
+  let searchTimer = null;
+  let scrollRaf = null;
+
   function renderQueueRows() {
     el.stateContainer.innerHTML = "";
-    if (!state.filteredAlerts.length) {
+    const total = state.filteredAlerts.length;
+    if (!total) {
       el.queueBody.innerHTML = "";
       el.stateContainer.innerHTML = `<div class="state-banner"><h2>No alerts in queue</h2><p>Dataset: ${escapeHtml(state.meta.dataset || "None")} (${state.meta.total_events || 0} normalized events).</p></div>`;
       return;
     }
-    el.queueBody.innerHTML = state.filteredAlerts.map((a, idx) => buildRowHtml(a, idx)).join("");
+
+    const scrollTop = el.queueScroll.scrollTop || 0;
+    const viewportHeight = el.queueScroll.clientHeight || 800;
+    const startIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+    const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + OVERSCAN * 2;
+    const endIdx = Math.min(total, startIdx + visibleCount);
+
+    const topHeight = startIdx * ROW_HEIGHT;
+    const bottomHeight = (total - endIdx) * ROW_HEIGHT;
+    const parts = [];
+    if (topHeight > 0) {
+      parts.push(`<tr class="virtual-spacer" aria-hidden="true" style="height:${topHeight}px"><td colspan="9"></td></tr>`);
+    }
+    for (let i = startIdx; i < endIdx; i++) {
+      parts.push(buildRowHtml(state.filteredAlerts[i], i));
+    }
+    if (bottomHeight > 0) {
+      parts.push(`<tr class="virtual-spacer" aria-hidden="true" style="height:${bottomHeight}px"><td colspan="9"></td></tr>`);
+    }
+    el.queueBody.innerHTML = parts.join("");
   }
+
+  el.queueScroll.addEventListener("scroll", () => {
+    if (scrollRaf !== null) return;
+    scrollRaf = window.requestAnimationFrame(() => {
+      scrollRaf = null;
+      renderQueueRows();
+    });
+  });
 
   async function analyzeRaw(raw, datasetLabel) {
     state.isLoading = true;
@@ -295,8 +329,13 @@
     applyFiltersAndSort();
   });
   el.searchInput.addEventListener("input", () => {
-    state.searchQuery = el.searchInput.value;
-    applyFiltersAndSort();
+    if (searchTimer !== null) window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      searchTimer = null;
+      state.searchQuery = el.searchInput.value;
+      el.queueScroll.scrollTop = 0;
+      applyFiltersAndSort();
+    }, SEARCH_DEBOUNCE_MS);
   });
   el.activeChips.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-clear]");
