@@ -123,3 +123,22 @@ This document explains each rule implemented in `src/detector.py`: the MITRE ATT
   9.9.9.9 - - [16/Nov/2026:10:18:22 +0000] "GET /admin HTTP/1.1" 404 512 "-" "Nikto/2.1.6"
   ```
 - **Benign False-Positive Case:** An internal security team running scheduled authorized Nuclei or Nikto scans from an internal scanner IP that is not excluded by an allowlist.
+
+---
+
+## Evaluation Classification Criteria (`scripts/evaluate.py`)
+
+`classify_alert()` grades every fired alert as `TP`, `FP`, or `UNMEASURED` without falling back to an automatic `True`. Where grading differs from the detection trigger:
+
+| Rule ID | `TP` Criterion | `FP` Criterion | `UNMEASURED` Criterion |
+| :--- | :--- | :--- | :--- |
+| `SOC-001` | Named account targeted from non-loopback source | `user == "unknown"` (synthetic PAM fallback) or loopback IP | — |
+| `SOC-002` | Named account succeeded after failures from non-loopback source | `user == "unknown"` or loopback IP | — |
+| `SOC-003` | — | Known provisioning/system actor (`SYSTEM`, `svc_provisioning`, `ansible`) | Raw Event `4720` without change-ticket / onboarding context |
+| `SOC-004` | Privileged group addition from external public IP | Known PIM/provisioning actor (`SYSTEM`, `pim_svc`) | Internal group change without PIM/change-window context |
+| `SOC-005` | Event `1102` cleared by interactive/named user | Cleared by `SYSTEM` or `LOCAL SERVICE` | Missing/unidentifiable actor |
+| `SOC-006` | High-confidence cradle (`DownloadString`, `Net.WebClient`, `IEX`, `-w hidden`) by non-automation user | Known management account (`SYSTEM`, `sccm`, `intune`, `ansible`) | Bare `-enc` flag without decoded payload or parent process |
+| `SOC-007` | Explicit escalation/persistence/shell primitive (`usermod -aG sudo`, `chmod +s`, `/etc/shadow`, `nc -e`, `bash -i`) | Routine `visudo` by automation account (`ansible`, `puppet`, `chef`) | Other sudo events without change-ticket context |
+| `SOC-008` | `>= 3` distinct real accounts (excluding `"unknown"`) | `< 3` real accounts after stripping `"unknown"` | — |
+| `SOC-009` | Explicit exploit payload (`UNION SELECT`, `OR 1=1`, `../`, `${jndi:`, `<script`) from non-loopback IP | Loopback source IP | Missing payload confirmation in evidence |
+| `SOC-010` | Offensive scanner User-Agent from external public IP | Loopback or RFC1918 private source IP | Missing/non-IP source |

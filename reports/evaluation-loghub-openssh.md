@@ -9,29 +9,39 @@
 - **Raw log lines:** 2,000
 - **Normalized events scanned:** 1,125
 - **Brute-force threshold (`--threshold`):** 4
-- **Total alerts fired:** 48 (39 TP / 9 FP — overall precision: **81.2%**)
-- **Generated:** 2026-12-18 09:50 UTC
+- **Total alerts fired:** 48
+- **Headline result:** Measured rules: **2 of 10** — 48 measured alerts (39 TP, 9 FP), precision **81.2%** (unmeasured rules excluded; 0 unmeasured alerts)
+- **Generated:** 2026-12-18 11:08 UTC
 
 ## Per-Rule Precision Table (`SOC-001` .. `SOC-010`)
 
-| Rule ID | Rule Name | MITRE | Expected Telemetry | Events Scanned | Alerts Fired | Confirmed TP | False Positives | Precision |
-| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| `SOC-001` | Brute Force / Credential Stuffing | `T1110.001` | Auth (Windows 4625 / Linux SSH) | 1,125 | 36 | 30 | 6 | 83.3% |
-| `SOC-002` | Potential Compromise After Brute Force | `T1078` | Auth (4625 -> 4624 / SSH) | 1,125 | 0 | 0 | 0 | N/A |
-| `SOC-003` | Unauthorized Local Account Creation | `T1136` | Windows Security (4720) | 1,125 | 0 | 0 | 0 | N/A |
-| `SOC-004` | Privileged Group Membership Escalation | `T1098` | Windows Security (4732) | 1,125 | 0 | 0 | 0 | N/A |
-| `SOC-005` | Security Audit Log Cleared | `T1070.001` | Windows Security (1102) | 1,125 | 0 | 0 | 0 | N/A |
-| `SOC-006` | Obfuscated or Encoded PowerShell Execution | `T1059.001` | Windows Process/PowerShell | 1,125 | 0 | 0 | 0 | N/A |
-| `SOC-007` | Suspicious Linux Privilege Escalation via Sudo | `T1548.003` | Linux sudo / auth.log | 1,125 | 0 | 0 | 0 | N/A |
-| `SOC-008` | Password Spraying Across Multiple Accounts | `T1110.003` | Auth (Windows 4625 / Linux SSH) | 1,125 | 12 | 9 | 3 | 75.0% |
-| `SOC-009` | Web Application Exploit Attempt | `T1190` | HTTP Access Logs | 1,125 | 0 | 0 | 0 | N/A |
-| `SOC-010` | Automated Web Reconnaissance Scanner | `T1595.003` | HTTP Access Logs | 1,125 | 0 | 0 | 0 | N/A |
+| Rule ID | Rule Name | MITRE | Expected Telemetry | Events Scanned | Alerts Fired | Confirmed TP | False Positives | Unmeasured | Precision |
+| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `SOC-001` | Brute Force / Credential Stuffing | `T1110.001` | Auth (Windows 4625 / Linux SSH) | 1,125 | 36 | 30 | 6 | 0 | 83.3% |
+| `SOC-002` | Potential Compromise After Brute Force | `T1078` | Auth (4625 -> 4624 / SSH) | 1,125 | 0 | 0 | 0 | 0 | N/A |
+| `SOC-003` | Unauthorized Local Account Creation | `T1136` | Windows Security (4720) | 1,125 | 0 | 0 | 0 | 0 | N/A |
+| `SOC-004` | Privileged Group Membership Escalation | `T1098` | Windows Security (4732) | 1,125 | 0 | 0 | 0 | 0 | N/A |
+| `SOC-005` | Security Audit Log Cleared | `T1070.001` | Windows Security (1102) | 1,125 | 0 | 0 | 0 | 0 | N/A |
+| `SOC-006` | Obfuscated or Encoded PowerShell Execution | `T1059.001` | Windows Process/PowerShell | 1,125 | 0 | 0 | 0 | 0 | N/A |
+| `SOC-007` | Suspicious Linux Privilege Escalation via Sudo | `T1548.003` | Linux sudo / auth.log | 1,125 | 0 | 0 | 0 | 0 | N/A |
+| `SOC-008` | Password Spraying Across Multiple Accounts | `T1110.003` | Auth (Windows 4625 / Linux SSH) | 1,125 | 12 | 9 | 3 | 0 | 75.0% |
+| `SOC-009` | Web Application Exploit Attempt | `T1190` | HTTP Access Logs | 1,125 | 0 | 0 | 0 | 0 | N/A |
+| `SOC-010` | Automated Web Reconnaissance Scanner | `T1595.003` | HTTP Access Logs | 1,125 | 0 | 0 | 0 | 0 | N/A |
 
-> **Note on `N/A` rows:** Rules showing `0` alerts fired and `N/A` precision either had no matching attacks in this log file (for example, `SOC-002` had no post-brute-force successful logins) or target a different telemetry layer (Windows Event Logs or HTTP access logs) that is not present in this dataset.
+## Rules not measured on this dataset
+
+| Rule ID | Rule Name | Reason Not Measured |
+| :--- | :--- | :--- |
+| `SOC-002` | Potential Compromise After Brute Force | Telemetry present (SSH auth), but 0 post-brute-force successful logins occurred in this log. |
+| `SOC-003` | Unauthorized Local Account Creation | Dataset contains OpenSSH authentication logs only; does not contain this rule's telemetry layer. |
+| `SOC-004` | Privileged Group Membership Escalation | Dataset contains OpenSSH authentication logs only; does not contain this rule's telemetry layer. |
+| `SOC-005` | Security Audit Log Cleared | Dataset contains OpenSSH authentication logs only; does not contain this rule's telemetry layer. |
+| `SOC-006` | Obfuscated or Encoded PowerShell Execution | Dataset contains OpenSSH authentication logs only; does not contain this rule's telemetry layer. |
+| `SOC-007` | Suspicious Linux Privilege Escalation via Sudo | No sudo commands present in OpenSSH-only log. |
+| `SOC-009` | Web Application Exploit Attempt | Dataset contains OpenSSH authentication logs only; does not contain this rule's telemetry layer. |
+| `SOC-010` | Automated Web Reconnaissance Scanner | Dataset contains OpenSSH authentication logs only; does not contain this rule's telemetry layer. |
 
 ## False-Positive Analysis
-
-All **9** false positives in this run trace back to a single parser behavior: OpenSSH logs emit paired `pam_unix(sshd:auth): authentication failure` lines (with no `user=` field) alongside `Failed password for invalid user <name>` lines. `src/detector.py` normalizes the username-less PAM line to `user="unknown"`, which creates synthetic `SOC-001` alerts for `unknown` and inflates the distinct-account count in `SOC-008`.
 
 | Rule ID | Source IP / Host | Reported User(s) | Root Cause |
 | :--- | :--- | :--- | :--- |
