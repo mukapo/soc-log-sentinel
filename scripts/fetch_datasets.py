@@ -34,6 +34,13 @@ DATASETS: dict[str, dict[str, str]] = {
         "license": "MIT",
         "description": "2,000 lines of real Linux syslog/PAM authentication logs (sshd/ftpd/su).",
     },
+    "loghub-windows": {
+        "filename": "Windows_2k.log",
+        "url": "https://raw.githubusercontent.com/logpai/loghub/master/Windows/Windows_2k.log",
+        "source": "Loghub (logpai/loghub) — Windows_2k.log",
+        "license": "MIT",
+        "description": "2,000 lines of real Windows Component-Based Servicing (CBS) logs.",
+    },
     "loghub-apache": {
         "filename": "Apache_2k.log",
         "url": "https://raw.githubusercontent.com/logpai/loghub/master/Apache/Apache_2k.log",

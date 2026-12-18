@@ -8,6 +8,7 @@ Raw downloaded log files live in `datasets/raw/` (git-ignored) so large external
 | :--- | :--- | :--- | :--- | :--- |
 | `loghub-openssh` | [logpai/loghub](https://github.com/logpai/loghub/tree/master/OpenSSH) | `OpenSSH_2k.log` | MIT | 2,000 lines of real production OpenSSH server authentication logs (`LabSZ`). |
 | `loghub-linux` | [logpai/loghub](https://github.com/logpai/loghub/tree/master/Linux) | `Linux_2k.log` | MIT | 2,000 lines of real Linux syslog/PAM (`sshd`, `ftpd`, `su`) authentication logs. |
+| `loghub-windows` | [logpai/loghub](https://github.com/logpai/loghub/tree/master/Windows) | `Windows_2k.log` | MIT | 2,000 lines of real Windows Component-Based Servicing (CBS) logs. |
 | `loghub-apache` | [logpai/loghub](https://github.com/logpai/loghub/tree/master/Apache) | `Apache_2k.log` | MIT | 2,000 lines of real Apache HTTP server error/status logs. |
 
 ## How to Fetch

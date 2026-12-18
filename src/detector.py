@@ -209,11 +209,19 @@ def parse_raw_text(raw_text: str, format_hint: str = "auto") -> list[dict[str, A
     if not stripped:
         return []
 
-    if format_hint == "json" or (format_hint == "auto" and stripped.startswith("[")):
+    if format_hint == "json":
         data = json.loads(stripped)
         if not isinstance(data, list):
             raise ValueError("JSON log payload must be a list of event objects.")
         return data
+
+    if format_hint == "auto" and stripped.startswith("["):
+        try:
+            data = json.loads(stripped)
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, list):
+            return data
 
     if format_hint == "csv" or (
         format_hint == "auto" and "," in stripped.splitlines()[0] and "event_id" in stripped.splitlines()[0].lower()
