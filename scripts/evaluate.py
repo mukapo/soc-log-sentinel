@@ -81,6 +81,16 @@ DATASET_TELEMETRY_NOTES: dict[str, dict[str, str]] = {
         "SOC-010": "Detection/telemetry gap: Loghub Apache_2k.log contains Apache error_log (mod_jk) lines, not HTTP Combined Access Logs with User-Agent headers.",
         "default": "Loghub Apache_2k.log contains Apache error_log lines only; does not contain this rule's telemetry layer.",
     },
+    "mordor-security": {
+        "SOC-003": "Windows Security telemetry present, but this Mordor run (Empire Schtasks + BITSAdmin) did not execute Event ID 4720.",
+        "SOC-004": "Windows Security telemetry present, but this Mordor run did not execute Event ID 4732.",
+        "default": "OTRF Mordor Windows dataset does not contain this rule's attack or telemetry layer.",
+    },
+    "csic-2010-web": {
+        "SOC-009": "Real detection gap: 2,000 labelled anomalous HTTP requests parsed, but CSIC 2010 payloads are URL-encoded (%3CSCRipt%3E, %27%3B+DROP+) and SOC-009 does not URL-decode request URIs before regex matching.",
+        "SOC-010": "HTTP access telemetry present, but CSIC 2010 uses standard browser User-Agents rather than offensive scanner UAs (sqlmap/Nikto/Nuclei).",
+        "default": "Dataset contains HTTP access logs only; does not contain Windows or Linux auth telemetry.",
+    },
 }
 
 
